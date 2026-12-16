@@ -112,20 +112,34 @@ def plan_jobs(images: Sequence[tuple[Path, Path]], out_dir: str | os.PathLike[st
     """Work out where each image's WebP goes.
 
     With out_dir, the layout under each base folder is mirrored there; without it,
-    each WebP sits next to its original. When two sources would produce the same
-    file (photo.jpg and photo.png), the later one keeps its old extension in the
-    name (photo.png.webp) instead of silently overwriting the first.
+    each WebP sits next to its original. No two jobs ever get the same output:
+    see _unique_dest.
     """
     jobs: list[Job] = []
     taken: set[str] = set()
     for source, base in images:
         target_dir = Path(out_dir) / source.parent.relative_to(base) if out_dir else source.parent
-        dest = target_dir / (source.stem + ".webp")
-        if _key(dest) in taken:
-            dest = target_dir / (source.name + ".webp")
+        dest = _unique_dest(target_dir, source, taken)
         taken.add(_key(dest))
         jobs.append(Job(source, dest))
     return jobs
+
+
+def _unique_dest(target_dir: Path, source: Path, taken: set[str]) -> Path:
+    """First free name out of photo.webp, photo.jpg.webp, photo.jpg-2.webp, photo.jpg-3.webp...
+
+    Clashes happen with photo.jpg + photo.png in one folder, or with same-named
+    files from different folders passed to one --out. Every candidate, the
+    fallbacks included, is checked against what's already planned, so a third
+    clash can't land on the second one's fallback name.
+    """
+    candidate = target_dir / (source.stem + ".webp")
+    n = 1
+    while _key(candidate) in taken:
+        suffix = "" if n == 1 else f"-{n}"
+        candidate = target_dir / f"{source.name}{suffix}.webp"
+        n += 1
+    return candidate
 
 
 def _key(path: Path) -> str:

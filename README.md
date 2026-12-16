@@ -90,6 +90,8 @@ webpconv PATH... [options]
 webpconv-gui
 ```
 
+![The WebP Converter desktop app after converting a folder of holiday photos: 8 converted, 2.5 MB saved (91%)](docs/gui.png)
+
 Add files or folders, choose where to save, set the quality, and press **Convert**. It has the same options as the command line (lossless, max width, keep metadata, overwrite, skip if larger), a progress bar, and a log of every file with its before and after size. The window stays responsive while it works.
 
 ## Use it as a library
@@ -97,10 +99,13 @@ Add files or folders, choose where to save, set the quality, and press **Convert
 ```python
 from webp_converter.core import Options, convert_many, find_images, plan_jobs, summarise
 
-jobs = plan_jobs(find_images(["photos"], recursive=True), out_dir="webp")
-results = convert_many(jobs, Options(quality=82, max_width=1920))
-print(summarise(results))
+if __name__ == "__main__":
+    jobs = plan_jobs(find_images(["photos"], recursive=True), out_dir="webp")
+    results = convert_many(jobs, Options(quality=82, max_width=1920))
+    print(summarise(results))
 ```
+
+Keep the `if __name__ == "__main__":` guard. `convert_many` runs its workers as separate processes, and on Windows and macOS each worker re-imports your script. Without the guard, every worker would start the whole batch again. Pass `workers=1` if you'd rather convert in a single process.
 
 ## Quality tips
 

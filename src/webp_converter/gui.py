@@ -55,10 +55,12 @@ class App(ttk.Frame):
         self.input_list = tk.Listbox(src, height=6, activestyle="none")
         self.input_list.grid(row=0, column=0, columnspan=4, sticky="nsew")
         src.rowconfigure(0, weight=1)
-        ttk.Button(src, text="Add files...", command=self._add_files).grid(row=1, column=0, sticky="w", pady=(6, 0))
-        ttk.Button(src, text="Add folder...", command=self._add_folder).grid(row=1, column=1, pady=(6, 0))
-        ttk.Button(src, text="Clear", command=self._clear).grid(row=1, column=2, pady=(6, 0))
-        ttk.Checkbutton(src, text="Include sub-folders", variable=self.recursive).grid(row=1, column=3, sticky="e", pady=(6, 0))
+        buttons = ttk.Frame(src)
+        buttons.grid(row=1, column=0, columnspan=4, sticky="ew", pady=(6, 0))
+        ttk.Button(buttons, text="Add files...", command=self._add_files).pack(side="left")
+        ttk.Button(buttons, text="Add folder...", command=self._add_folder).pack(side="left", padx=4)
+        ttk.Button(buttons, text="Clear", command=self._clear).pack(side="left")
+        ttk.Checkbutton(buttons, text="Include sub-folders", variable=self.recursive).pack(side="right")
 
         out = ttk.LabelFrame(self, text="Save to", padding=8)
         out.grid(row=1, column=0, sticky="ew", pady=8)
@@ -196,7 +198,8 @@ class App(ttk.Frame):
         self.after(100, self._poll)
 
     def _on_result(self, r: Result) -> None:
-        self.progress.step(1)
+        # Not progress.step(): it wraps back to 0 at the maximum, so a finished run showed an empty bar.
+        self.progress.configure(value=float(self.progress.cget("value")) + 1)
         name = Path(r.job.source).name
         if r.status is Status.CONVERTED:
             self._write_log(f"{name}: {format_bytes(r.in_bytes)} -> {format_bytes(r.out_bytes)}")

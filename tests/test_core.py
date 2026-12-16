@@ -79,6 +79,29 @@ def test_plan_resolves_name_collisions_instead_of_overwriting(tmp_path):
     assert dests == ["photo.png.webp", "photo.webp"]
 
 
+def test_plan_keeps_three_or_more_same_named_files_apart(tmp_path):
+    # Regression: the third photo.jpg used to get the second one's fallback name.
+    sources = [make_image(tmp_path / d / "photo.jpg") for d in ("a", "b", "c", "d")]
+    jobs = plan_jobs(find_images(sources), tmp_path / "out")
+    assert [j.dest.name for j in jobs] == ["photo.webp", "photo.jpg.webp", "photo.jpg-2.webp", "photo.jpg-3.webp"]
+
+
+def test_plan_fallback_names_dont_clash_with_real_files(tmp_path):
+    # "photo-2.jpg" would naturally want photo-2.webp; make sure the counters and
+    # the natural names never land on the same output in any order.
+    names = ["photo.jpg", "photo.png", "photo.gif", "photo.jpg-2.png", "photo.jpg.png"]
+    sources = [make_image(tmp_path / n, format="PNG") for n in names]
+    dests = [j.dest for j in plan_jobs(find_images(sources))]
+    assert len({str(d).lower() for d in dests}) == len(dests)
+
+
+def test_converting_colliding_names_writes_every_file(tmp_path):
+    sources = [make_image(tmp_path / d / "photo.jpg", size=(10 + i, 10)) for i, d in enumerate("abc")]
+    results = convert_many(plan_jobs(find_images(sources), tmp_path / "out"), Options(), workers=1)
+    assert [r.status for r in results] == [Status.CONVERTED] * 3
+    assert len(list((tmp_path / "out").glob("*.webp"))) == 3
+
+
 # --- Converting -----------------------------------------------------------------------
 
 
